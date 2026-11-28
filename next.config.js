@@ -1,6 +1,12 @@
-const isProd = process.env.NODE_ENV === 'production';
-module.exports = {
-  assetPrefix: isProd ? '/huy-portfolio/' : '',
-  images: { unoptimized: true },
-  output: 'export'
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  basePath: '/huy-portfolio',
+  assetPrefix: '/huy-portfolio/',
+  images: { 
+    unoptimized: true 
+  },
+  output: 'export',
+  trailingSlash: true
 };
+
+module.exports = nextConfig;

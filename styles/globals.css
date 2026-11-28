@@ -556,6 +556,108 @@ header {
   box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.3);
 }
 
+.physics-toggle-switch input:disabled + .toggle-slider {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.physics-controls-panel {
+  position: fixed;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: linear-gradient(
+    135deg,
+    rgba(30, 58, 138, 0.92) 0%,
+    rgba(37, 99, 235, 0.92) 100%
+  );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.physics-controls-btn {
+  font-size: 14px;
+  padding: 10px 14px;
+  color: #fff;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(100, 116, 139, 0.92) 0%,
+    rgba(71, 85, 105, 0.92) 100%
+  );
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.physics-controls-btn:hover {
+  transform: translateY(-1px);
+}
+
+.physics-controls-btn:focus-visible {
+  outline: 2px solid rgba(147, 197, 253, 0.9);
+  outline-offset: 2px;
+}
+
+.physics-controls-btn--primary {
+  border-color: rgba(96, 165, 250, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(59, 130, 246, 0.92) 0%,
+    rgba(37, 99, 235, 0.92) 100%
+  );
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.28);
+}
+
+.physics-controls-btn--gravity.is-active {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.92) 0%,
+    rgba(5, 150, 105, 0.92) 100%
+  );
+}
+
+.physics-controls-btn--explode.is-active {
+  border-color: rgba(251, 146, 60, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(249, 115, 22, 0.92) 0%,
+    rgba(234, 88, 12, 0.92) 100%
+  );
+}
+
+.physics-controls-btn--collision.is-active {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.92) 0%,
+    rgba(124, 58, 237, 0.92) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.physics-active #physics-blur-overlay {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .physics-controls-panel,
+  .physics-controls-btn,
+  .physics-toggle-switch .toggle-slider,
+  .physics-toggle-switch .toggle-slider:before {
+    transition: none;
+  }
+}
+
 .top-ribbon h1 {
   color: #1e3a8a;
   font-size: 2rem;

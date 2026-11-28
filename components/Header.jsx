@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import {useRouter} from 'next/router'
 
-export default function Header({physicsEnabled, onTogglePhysics}){
+export default function Header({physicsEnabled, onTogglePhysics, physicsBlockedByMotion = false}){
   const scrollTo = (id) => {
     const element = document.getElementById(id)
     if(element) {
@@ -25,6 +25,13 @@ export default function Header({physicsEnabled, onTogglePhysics}){
                   type="checkbox" 
                   checked={physicsEnabled} 
                   onChange={onTogglePhysics}
+                  disabled={physicsBlockedByMotion}
+                  aria-disabled={physicsBlockedByMotion}
+                  title={
+                    physicsBlockedByMotion
+                      ? 'Physics disabled because your system prefers reduced motion'
+                      : 'Toggle physics playground'
+                  }
                 />
                 <span className="toggle-slider"></span>
               </label>

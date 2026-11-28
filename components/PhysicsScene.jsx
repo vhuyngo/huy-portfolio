@@ -1,5 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react'
 
+const MAX_PHYSICS_BODIES = 24
+
 // Real-time DOM-physics sync: actual page elements move with physics simulation  
 export default function PhysicsScene({enabled, onToggle}){
   const matterRef = useRef(null)
@@ -13,13 +15,29 @@ export default function PhysicsScene({enabled, onToggle}){
   const [explodeMode, setExplodeMode] = useState(false)
   const [isMinimized, setIsMinimized] = useState(false)
   const [collisionEnabled, setCollisionEnabled] = useState(false)
+  const explodeModeRef = useRef(explodeMode)
+
+  useEffect(() => {
+    explodeModeRef.current = explodeMode
+  }, [explodeMode])
 
   useEffect(()=>{
     if(!enabled) return
 
+    if (typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onToggle?.()
+      return
+    }
+
     let mounted = true
     let animationFrame
     let clickHandler = null
+    let scrollCleanup = () => {}
+    let visibilityCleanup = () => {}
+    let intersectionObserver = null
+    let simulationPaused = false
+    let contentInView = true
 
     // Add blur overlay effect for sandbox mode
     const createBlurOverlay = () => {
@@ -108,8 +126,8 @@ export default function PhysicsScene({enabled, onToggle}){
         element.style.pointerEvents = 'none'
       })
       
-      // Only work with individual cards
-      const interactiveElements = [...portfolioItems, ...hobbyItems]
+      // Only work with individual cards (cap for performance)
+      const interactiveElements = [...portfolioItems, ...hobbyItems].slice(0, MAX_PHYSICS_BODIES)
 
       // Store original positions and create physics bodies
       const bodiesData = interactiveElements.map((el, i) => {
@@ -311,14 +329,14 @@ export default function PhysicsScene({enabled, onToggle}){
       // Initial wall position update
       updateWallsOnScroll()
       
-      // Store cleanup function
-      const scrollCleanup = () => {
+      scrollCleanup = () => {
         window.removeEventListener('scroll', handleScroll)
         if(scrollUpdateFrame) cancelAnimationFrame(scrollUpdateFrame)
       }
 
-      // Mouse constraint for dragging
+      // Mouse constraint for dragging (mouse + touch)
       const mouse = Mouse.create(document.body)
+      Mouse.setElement(mouse, document.body)
       const mouseConstraint = MouseConstraint.create(engine, {
         mouse,
         constraint: {
@@ -337,9 +355,19 @@ export default function PhysicsScene({enabled, onToggle}){
       })
 
       // Add click handler for explosion effect
+      const isExplodeTarget = (target) => {
+        if (!target || !(target instanceof Element)) return false
+        return Boolean(
+          target.closest(
+            'header, footer, .physics-controls-panel, .physics-toggle-container, button, a, input, label'
+          )
+        )
+      }
+
       const handleClick = (e) => {
-        if(!engineRef.current || !matterRef.current || !explodeMode) return
-        
+        if(!engineRef.current || !matterRef.current || !explodeModeRef.current) return
+        if (isExplodeTarget(e.target)) return
+
         // Get click position
         const clickX = e.clientX + window.scrollX
         const clickY = e.clientY + window.scrollY
@@ -407,9 +435,48 @@ export default function PhysicsScene({enabled, onToggle}){
       // Add physics-active class to body for blur effect
       document.body.classList.add('physics-active')
 
+      const pauseSimulation = () => {
+        if (simulationPaused || !matterRef.current) return
+        simulationPaused = true
+        if (runnerRef.current) matterRef.current.Runner.stop(runnerRef.current)
+        if (animationFrame) {
+          cancelAnimationFrame(animationFrame)
+          animationFrame = null
+        }
+      }
+
+      const resumeSimulation = () => {
+        if (!simulationPaused || !mounted || !matterRef.current) return
+        if (document.hidden || !contentInView) return
+        simulationPaused = false
+        if (runnerRef.current && engineRef.current) {
+          matterRef.current.Runner.run(runnerRef.current, engineRef.current)
+        }
+        syncDOMWithPhysics()
+      }
+
+      const refreshSimulationState = () => {
+        if (document.hidden || !contentInView) pauseSimulation()
+        else resumeSimulation()
+      }
+
+      const handleVisibility = () => refreshSimulationState()
+      document.addEventListener('visibilitychange', handleVisibility)
+      visibilityCleanup = () => document.removeEventListener('visibilitychange', handleVisibility)
+
+      const observeTarget = document.querySelector('#projects') || document.body
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          contentInView = entries.some((entry) => entry.isIntersecting)
+          refreshSimulationState()
+        },
+        { threshold: 0.05 }
+      )
+      intersectionObserver.observe(observeTarget)
+
       // Sync DOM elements with physics bodies every frame with smoothing
       function syncDOMWithPhysics(){
-        if(!mounted) return
+        if(!mounted || simulationPaused) return
         
         // Get current scroll position and boundaries
         const currentScrollY = window.scrollY
@@ -498,6 +565,9 @@ export default function PhysicsScene({enabled, onToggle}){
       if(clickHandler) {
         document.removeEventListener('click', clickHandler)
       }
+      scrollCleanup()
+      visibilityCleanup()
+      if (intersectionObserver) intersectionObserver.disconnect()
       
       // Remove physics-active class and blur overlay
       document.body.classList.remove('physics-active')
@@ -583,24 +653,18 @@ export default function PhysicsScene({enabled, onToggle}){
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: isMobile ? 10 : 20,
-      right: isMobile ? 10 : 20,
-      zIndex: 9999,
-      background: 'linear-gradient(135deg, rgba(30,58,138,0.95) 0%, rgba(37,99,235,0.95) 100%)',
-      backdropFilter: 'blur(12px)',
-      padding: isMinimized ? '12px' : '18px',
-      borderRadius: '16px',
-      border: '1px solid rgba(59,130,246,0.3)',
-      boxShadow: '0 8px 32px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.1) inset',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '10px',
-      minWidth: isMinimized ? 'auto' : (isMobile ? '180px' : '220px'),
-      maxWidth: isMobile ? 'calc(100vw - 20px)' : 'auto',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-    }}>
+    <div
+      className={`physics-controls-panel${isMinimized ? ' physics-controls-panel--minimized' : ''}`}
+      role="region"
+      aria-label="Physics playground controls"
+      style={{
+        top: isMobile ? 10 : 20,
+        right: isMobile ? 10 : 20,
+        minWidth: isMinimized ? 'auto' : (isMobile ? '180px' : '220px'),
+        maxWidth: isMobile ? 'calc(100vw - 20px)' : 'auto',
+        padding: isMinimized ? '12px' : '18px',
+      }}
+    >
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -655,79 +719,41 @@ export default function PhysicsScene({enabled, onToggle}){
       {!isMinimized && (
         <>
           <button 
-            onClick={resetPositions} 
-            style={{
-              fontSize: '14px', 
-              padding: '10px 14px',
-              background: 'linear-gradient(135deg, rgba(59,130,246,0.9) 0%, rgba(37,99,235,0.9) 100%)',
-              border: '1px solid rgba(96,165,250,0.4)',
-              color: '#fff',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: '600',
-              transition: 'all 0.2s ease',
-              boxShadow: '0 2px 8px rgba(59,130,246,0.3)'
-            }}
+            type="button"
+            className="physics-controls-btn physics-controls-btn--primary"
+            onClick={resetPositions}
+            aria-label="Reset card positions"
           >
             🔄 Reset Positions
           </button>
           <button 
+            type="button"
+            className={`physics-controls-btn physics-controls-btn--gravity${gravityEnabled ? ' is-active' : ''}`}
             onClick={() => {
               setGravityEnabled(!gravityEnabled)
               if(engineRef.current){
                 engineRef.current.gravity.y = !gravityEnabled ? 3.5 : 0
               }
-            }} 
-            style={{
-              fontSize: '14px', 
-              padding: '10px 14px',
-              background: gravityEnabled 
-                ? 'linear-gradient(135deg, rgba(16,185,129,0.9) 0%, rgba(5,150,105,0.9) 100%)' 
-                : 'linear-gradient(135deg, rgba(100,116,139,0.9) 0%, rgba(71,85,105,0.9) 100%)',
-              border: gravityEnabled 
-                ? '1px solid rgba(52,211,153,0.4)' 
-                : '1px solid rgba(148,163,184,0.4)',
-              color: '#fff',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: '600',
-              transition: 'all 0.2s ease',
-              boxShadow: gravityEnabled 
-                ? '0 2px 8px rgba(16,185,129,0.3)' 
-                : '0 2px 8px rgba(100,116,139,0.3)'
             }}
+            aria-pressed={gravityEnabled}
           >
             {gravityEnabled ? '🌍 Gravity ON' : '🚀 Gravity OFF'}
           </button>
           <button 
-            onClick={() => setExplodeMode(!explodeMode)} 
-            style={{
-              fontSize: '14px', 
-              padding: '10px 14px',
-              background: explodeMode 
-                ? 'linear-gradient(135deg, rgba(249,115,22,0.9) 0%, rgba(234,88,12,0.9) 100%)' 
-                : 'linear-gradient(135deg, rgba(100,116,139,0.9) 0%, rgba(71,85,105,0.9) 100%)',
-              border: explodeMode 
-                ? '1px solid rgba(251,146,60,0.4)' 
-                : '1px solid rgba(148,163,184,0.4)',
-              color: '#fff',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: '600',
-              transition: 'all 0.2s ease',
-              boxShadow: explodeMode 
-                ? '0 2px 8px rgba(249,115,22,0.4)' 
-                : '0 2px 8px rgba(100,116,139,0.3)'
-            }}
+            type="button"
+            className={`physics-controls-btn physics-controls-btn--explode${explodeMode ? ' is-active' : ''}`}
+            onClick={() => setExplodeMode(!explodeMode)}
+            aria-pressed={explodeMode}
           >
             {explodeMode ? '💥 Explode ON' : '💥 Explode OFF'}
           </button>
           <button 
+            type="button"
+            className={`physics-controls-btn physics-controls-btn--collision${collisionEnabled ? ' is-active' : ''}`}
             onClick={() => {
               const newCollisionState = !collisionEnabled
               setCollisionEnabled(newCollisionState)
               if(engineRef.current && elementsRef.current.length > 0 && matterRef.current){
-                // Update all bodies collision properties
                 elementsRef.current.forEach(({body}) => {
                   if(body){
                     matterRef.current.Body.set(body, 'isSensor', !newCollisionState)
@@ -735,25 +761,8 @@ export default function PhysicsScene({enabled, onToggle}){
                   }
                 })
               }
-            }} 
-            style={{
-              fontSize: '14px', 
-              padding: '10px 14px',
-              background: collisionEnabled 
-                ? 'linear-gradient(135deg, rgba(139,92,246,0.9) 0%, rgba(124,58,237,0.9) 100%)' 
-                : 'linear-gradient(135deg, rgba(100,116,139,0.9) 0%, rgba(71,85,105,0.9) 100%)',
-              border: collisionEnabled 
-                ? '1px solid rgba(167,139,250,0.4)' 
-                : '1px solid rgba(148,163,184,0.4)',
-              color: '#fff',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: '600',
-              transition: 'all 0.2s ease',
-              boxShadow: collisionEnabled 
-                ? '0 2px 8px rgba(139,92,246,0.4)' 
-                : '0 2px 8px rgba(100,116,139,0.3)'
             }}
+            aria-pressed={collisionEnabled}
           >
             {collisionEnabled ? '🎯 Collision ON' : '👻 Collision OFF'}
           </button>

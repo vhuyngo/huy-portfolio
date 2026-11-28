@@ -1,4 +1,5 @@
-import React, {useState} from 'react'
+import React, {useEffect, useState} from 'react'
+import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import Header from '../components/Header'
 import Footer from '../components/Footer'
@@ -6,17 +7,30 @@ import Profile from '../components/Profile'
 import Projects from '../components/Portfolio'
 import Hobbies from '../components/Hobbies'
 import QuickContact from '../components/QuickContact'
-import PhysicsScene from '../components/PhysicsScene'
+
+const PhysicsScene = dynamic(() => import('../components/PhysicsScene'), { ssr: false })
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export default function Home(){
   const [physicsEnabled,setPhysicsEnabled] = useState(false)
+  const [physicsBlockedByMotion, setPhysicsBlockedByMotion] = useState(false)
 
-  const startPhysics = () => {
-    setPhysicsEnabled(true)
-  }
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setPhysicsBlockedByMotion(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
 
   const togglePhysics = () => {
-    setPhysicsEnabled(prev => !prev)
+    setPhysicsEnabled((prev) => {
+      if (!prev && prefersReducedMotion()) return false
+      return !prev
+    })
   }
 
   return (
@@ -28,7 +42,11 @@ export default function Home(){
         <meta property="og:description" content="It's about time." />
       </Head>
       <div className="container">
-        <Header physicsEnabled={physicsEnabled} onTogglePhysics={togglePhysics} />
+        <Header
+          physicsEnabled={physicsEnabled}
+          onTogglePhysics={togglePhysics}
+          physicsBlockedByMotion={physicsBlockedByMotion}
+        />
         <main>
         <Profile />
         
