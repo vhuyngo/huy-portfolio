@@ -150,8 +150,9 @@ export default function PhysicsScene({enabled, onToggle}){
         placeholder.style.height = visualHeight + 'px'
         placeholder.style.visibility = 'hidden'
         placeholder.className = 'physics-placeholder'
-        el.parentNode.insertBefore(placeholder, el)
-        
+        const originalParent = el.parentNode
+        originalParent.insertBefore(placeholder, el)
+
         // Store original state for restoration
         const originalPos = {
           x: absoluteLeft,
@@ -164,9 +165,15 @@ export default function PhysicsScene({enabled, onToggle}){
           transform: el.style.transform,
           margin: el.style.margin,
           zIndex: el.style.zIndex,
-          placeholder: placeholder
+          visibility: el.style.visibility || '',
+          placeholder,
+          parent: originalParent,
         }
         originalPositionsRef.current.push(originalPos)
+
+        // Detach from hidden grid so project images/icons stay visible
+        document.body.appendChild(el)
+        el.classList.add('physics-body')
 
         // Make element position: absolute at EXACT current position
         el.style.position = 'absolute'
@@ -181,6 +188,7 @@ export default function PhysicsScene({enabled, onToggle}){
         el.style.boxSizing = 'border-box'
         el.style.transformOrigin = 'center center'
         el.style.transform = 'rotate(0rad)'
+        el.style.visibility = 'visible'
 
         // Create physics body at exact center with precise dimensions
         const body = Bodies.rectangle(
@@ -532,21 +540,22 @@ export default function PhysicsScene({enabled, onToggle}){
           
           const rotation = angle
           
-          // Check if element is near current viewport with generous buffer
-          const viewportBuffer = viewportHeight * 1.5
-          const isNearViewport = originalScrollY >= (currentScrollY - viewportBuffer) && 
-                                  originalScrollY <= (currentScrollY + viewportHeight + viewportBuffer)
-          
-          // Show/hide element based on proximity to viewport
-          if(isNearViewport) {
+          const viewportBuffer = viewportHeight * 0.75
+          const topInView = top - currentScrollY
+          const isNearViewport =
+            topInView + original.height > -viewportBuffer &&
+            topInView < viewportHeight + viewportBuffer
+
+          if (isNearViewport) {
             element.style.display = ''
+            element.style.visibility = 'visible'
             element.style.left = Math.round(left) + 'px'
             element.style.top = Math.round(top) + 'px'
             element.style.transform = `rotate(${rotation}rad)`
             element.style.transformOrigin = 'center center'
             element.style.willChange = 'transform, top, left'
           } else {
-            element.style.display = 'none'
+            element.style.visibility = 'hidden'
           }
         })
 
@@ -601,8 +610,13 @@ export default function PhysicsScene({enabled, onToggle}){
           element.style.boxSizing = ''
           element.style.willChange = ''
           element.style.display = ''
-          
-          // Remove placeholder
+          element.style.visibility = original.visibility || ''
+          element.classList.remove('physics-body')
+
+          if (original.parent && original.placeholder) {
+            original.parent.insertBefore(element, original.placeholder.nextSibling)
+          }
+
           if(original.placeholder && original.placeholder.parentNode) {
             original.placeholder.parentNode.removeChild(original.placeholder)
           }

@@ -6,10 +6,16 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.join(root, 'out')
 
 const index = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')
+const cssDir = path.join(outDir, '_next/static/css')
+const cssText = fs
+  .readdirSync(cssDir)
+  .map((f) => fs.readFileSync(path.join(cssDir, f), 'utf8'))
+  .join('')
+
 const checks = [
   ['physics toggle markup', /physics-toggle-switch/.test(index)],
   ['projects anchor', index.includes('id="projects"')],
-  ['physics CSS class token', /physics-controls-panel/.test(fs.readFileSync(path.join(outDir, '_next/static/css/f9be2ef6e99fe5c5.css'), 'utf8')) || /physics-controls-panel/.test(fs.readdirSync(path.join(outDir, '_next/static/css')).map(f => fs.readFileSync(path.join(outDir, '_next/static/css', f), 'utf8')).join(''))],
+  ['physics CSS class token', /physics-controls-panel/.test(cssText)],
 ]
 
 const chunkDir = path.join(outDir, '_next/static/chunks')

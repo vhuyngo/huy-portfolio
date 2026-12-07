@@ -398,19 +398,43 @@ body.physics-active .hobby-item {
   backface-visibility: hidden;
 }
 
-/* Disable flip card behavior in physics mode */
-body.physics-active .flip-card {
+/* Flatten flip cards in physics mode so 3D backface rules do not hide images */
+body.physics-active .flip-card.physics-body,
+body.physics-active .physics-body.flip-card {
+  perspective: none;
+  height: auto;
+  min-height: 100%;
   pointer-events: auto;
   cursor: grab !important;
 }
 
-body.physics-active .flip-card-inner {
+body.physics-active .physics-body .flip-card-inner {
+  position: relative;
+  transform: none !important;
+  transform-style: flat;
   pointer-events: none;
+  height: 100%;
 }
 
-body.physics-active .flip-card-front,
-body.physics-active .flip-card-back {
+body.physics-active .physics-body .flip-card-front {
+  position: relative;
+  transform: none;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
   pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+
+body.physics-active .physics-body .flip-card-back {
+  display: none !important;
+}
+
+body.physics-active .physics-body .flip-card-front img {
+  visibility: visible;
+  opacity: 1;
+  display: block;
+  max-width: 100%;
 }
 
 /* Ensure footer and header stay in place and remain interactive */
