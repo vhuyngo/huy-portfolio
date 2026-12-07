@@ -16,6 +16,7 @@ const checks = [
   ['physics toggle markup', /physics-toggle-switch/.test(index)],
   ['projects anchor', index.includes('id="projects"')],
   ['physics CSS class token', /physics-controls-panel/.test(cssText)],
+  ['github pages image paths', index.includes('/huy-portfolio/images/')],
 ]
 
 const chunkDir = path.join(outDir, '_next/static/chunks')
@@ -27,6 +28,11 @@ checks.push(['reduced motion guard', /prefers-reduced-motion/.test(chunkText)])
 
 const notFound = fs.readFileSync(path.join(outDir, '404.html'), 'utf8')
 checks.push(['404 export', notFound.includes('404') || notFound.toLowerCase().includes('not found')])
+
+for (const imgPath of ['/huy-portfolio/images/cpu.jpg', '/huy-portfolio/images/Github-Logo.png']) {
+  const file = path.join(outDir, imgPath.replace('/huy-portfolio/', ''))
+  checks.push([`asset file ${imgPath}`, fs.existsSync(file)])
+}
 
 const failed = checks.filter(([, ok]) => !ok)
 if (failed.length) {

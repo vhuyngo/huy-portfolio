@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { assetUrl } from '../lib/assetUrl'
 
 export default function Projects(){
   const [flipped, setFlipped] = useState({})
@@ -17,7 +18,7 @@ export default function Projects(){
       id: 'zeronic',
       title: 'ZeroNic',
       subtitle: 'Nicotine cessation device',
-      image: '/images/zeronic.jpg',
+      image: '/images/ZeroNic.jpg',
       alt: 'ZeroNic WeanPen logo',
       description: 'Designed vape pen for quitting nicotine. Led UX research with 5 vapers and 10+ usability tests to create an autoregulating device that helps users gradually reduce nicotine intake.',
       link: 'https://medium.com/human-computer-interaction-at-santa-clara/zeronic-weanpen-the-autoregulating-nicotine-quitting-device-58a8f6261021'
@@ -84,7 +85,7 @@ export default function Projects(){
                 <h3>{project.title}</h3>
                 <p className="muted">{project.subtitle}</p>
                 <img 
-                  src={project.image} 
+                  src={assetUrl(project.image)} 
                   alt={project.alt}
                   className={project.specialClass || ''}
                 />

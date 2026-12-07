@@ -35,9 +35,7 @@ export default function PhysicsScene({enabled, onToggle}){
     let clickHandler = null
     let scrollCleanup = () => {}
     let visibilityCleanup = () => {}
-    let intersectionObserver = null
     let simulationPaused = false
-    let contentInView = true
 
     // Add blur overlay effect for sandbox mode
     const createBlurOverlay = () => {
@@ -455,7 +453,7 @@ export default function PhysicsScene({enabled, onToggle}){
 
       const resumeSimulation = () => {
         if (!simulationPaused || !mounted || !matterRef.current) return
-        if (document.hidden || !contentInView) return
+        if (document.hidden) return
         simulationPaused = false
         if (runnerRef.current && engineRef.current) {
           matterRef.current.Runner.run(runnerRef.current, engineRef.current)
@@ -464,23 +462,13 @@ export default function PhysicsScene({enabled, onToggle}){
       }
 
       const refreshSimulationState = () => {
-        if (document.hidden || !contentInView) pauseSimulation()
+        if (document.hidden) pauseSimulation()
         else resumeSimulation()
       }
 
       const handleVisibility = () => refreshSimulationState()
       document.addEventListener('visibilitychange', handleVisibility)
       visibilityCleanup = () => document.removeEventListener('visibilitychange', handleVisibility)
-
-      const observeTarget = document.querySelector('#projects') || document.body
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          contentInView = entries.some((entry) => entry.isIntersecting)
-          refreshSimulationState()
-        },
-        { threshold: 0.05 }
-      )
-      intersectionObserver.observe(observeTarget)
 
       // Sync DOM elements with physics bodies every frame with smoothing
       function syncDOMWithPhysics(){
@@ -503,8 +491,7 @@ export default function PhysicsScene({enabled, onToggle}){
           let left = x - original.width / 2
           let top = y - original.height / 2
           
-          // Constrain elements to stay within header (bottom) and footer (top) boundaries
-          const minTop = headerBottom
+          const minTop = currentScrollY + headerBottom
           const maxTop = footerTop - original.height
           
           // Prevent elements from going above header or below footer
@@ -576,8 +563,6 @@ export default function PhysicsScene({enabled, onToggle}){
       }
       scrollCleanup()
       visibilityCleanup()
-      if (intersectionObserver) intersectionObserver.disconnect()
-      
       // Remove physics-active class and blur overlay
       document.body.classList.remove('physics-active')
       const blurOverlay = document.getElementById('physics-blur-overlay')
